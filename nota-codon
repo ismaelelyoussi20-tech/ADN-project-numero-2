@@ -1,0 +1,1343 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>RNA Codon Synthesia | Laboratorio Bioinformático</title>
+<link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600;700&family=Outfit:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-base: #050505;
+    --bg-surface: rgba(15, 20, 25, 0.66);
+    --bg-surface-hover: rgba(25, 30, 40, 0.86);
+    --primary: #00f0ff;
+    --primary-glow: rgba(0, 240, 255, 0.4);
+    --secondary: #7000ff;
+    --mutation: #ff0055;
+    --mutation-glow: rgba(255, 0, 85, 0.4);
+    --text-main: #f0f4f8;
+    --text-muted: #8b9bb4;
+    --base-G: #10b981;
+    --base-U: #f59e0b;
+    --base-A: #ef4444;
+    --base-C: #3b82f6;
+    --prop-nonpolar: #10b981;
+    --prop-polar: #3b82f6;
+    --prop-basic: #8b5cf6;
+    --prop-acidic: #ef4444;
+    --prop-stop: #64748b;
+    --radius-lg: 16px;
+    --radius-md: 10px;
+    --transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Outfit', sans-serif;
+    background-color: var(--bg-base);
+    color: var(--text-main);
+    min-height: 100vh;
+    overflow-x: hidden;
+    background-image:
+      linear-gradient(rgba(255,255,255,0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,255,255,0.025) 1px, transparent 1px),
+      radial-gradient(circle at 15% 50%, rgba(112, 0, 255, 0.13) 0%, transparent 42%),
+      radial-gradient(circle at 85% 30%, rgba(0, 240, 255, 0.1) 0%, transparent 42%);
+    background-size: 48px 48px, 48px 48px, auto, auto;
+    background-attachment: fixed;
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--bg-base); }
+  ::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.3); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--primary); }
+
+  .app-container {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 2rem;
+    display: grid;
+    grid-template-columns: 350px 1fr;
+    gap: 2rem;
+  }
+
+  @media (max-width: 1024px) {
+    .app-container { grid-template-columns: 1fr; padding: 1rem; }
+  }
+
+  .panel {
+    background: var(--bg-surface);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.34);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.22), transparent);
+  }
+
+  h1 {
+    font-size: clamp(1.8rem, 5vw, 2.25rem);
+    font-weight: 900;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    background: linear-gradient(to right, var(--primary), var(--secondary));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    margin-bottom: 0.5rem;
+  }
+
+  h2 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  h3 {
+    font-size: 1rem;
+    margin-bottom: 0.8rem;
+    color: var(--primary);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .tabs-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+    border-bottom: 1px solid rgba(255,255,255,0.1);
+    padding-bottom: 1rem;
+  }
+
+  .ws-tab {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-family: 'Outfit', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 0.55rem 0.85rem;
+    border-radius: var(--radius-md);
+    transition: var(--transition);
+  }
+
+  .ws-tab:hover { color: var(--text-main); background: rgba(255,255,255,0.05); }
+  .ws-tab.active { color: var(--primary); background: rgba(0, 240, 255, 0.1); }
+  .ws-content { display: none; animation: fadeIn 0.25s ease; }
+  .ws-content.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+  .control-group { margin-bottom: 1.35rem; }
+  .control-group label {
+    display: block;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-bottom: 0.5rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 2px;
+    outline: none;
+    -webkit-appearance: none;
+    margin: 10px 0;
+  }
+
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--primary);
+    cursor: pointer;
+    box-shadow: 0 0 10px var(--primary-glow);
+    transition: var(--transition);
+  }
+
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  select, .input-text, textarea {
+    width: 100%;
+    padding: 0.8rem 1rem;
+    background: rgba(0,0,0,0.44);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: var(--radius-md);
+    color: white;
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.95rem;
+    outline: none;
+    transition: var(--transition);
+  }
+
+  select:focus, .input-text:focus, textarea:focus {
+    border-color: var(--primary);
+    box-shadow: 0 0 15px rgba(0, 240, 255, 0.2);
+  }
+
+  .flex-row { display: flex; gap: 1rem; }
+  .flex-row > * { flex: 1; min-width: 0; }
+  @media (max-width: 640px) { .flex-row { flex-direction: column; gap: 0; } }
+
+  .editor-wrapper { position: relative; margin-bottom: 1.5rem; }
+  #rna-input {
+    height: 200px;
+    padding: 1.5rem;
+    background: rgba(0,0,0,0.62);
+    color: transparent;
+    caret-color: var(--text-main);
+    font-family: 'Fira Code', monospace;
+    font-size: 1.1rem;
+    line-height: 1.6;
+    resize: vertical;
+    z-index: 2;
+    position: relative;
+    letter-spacing: 2px;
+  }
+
+  #rna-visual {
+    position: absolute;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    padding: 1.5rem;
+    font-family: 'Fira Code', monospace;
+    font-size: 1.1rem;
+    line-height: 1.6;
+    pointer-events: none;
+    z-index: 1;
+    overflow-wrap: break-word;
+    overflow-y: auto;
+    letter-spacing: 2px;
+  }
+
+  .base-G { color: var(--base-G); text-shadow: 0 0 8px rgba(16, 185, 129, 0.42); }
+  .base-U { color: var(--base-U); text-shadow: 0 0 8px rgba(245, 158, 11, 0.42); }
+  .base-A { color: var(--base-A); text-shadow: 0 0 8px rgba(239, 68, 68, 0.42); }
+  .base-C { color: var(--base-C); text-shadow: 0 0 8px rgba(59, 130, 246, 0.42); }
+  .ribosome-active { background: rgba(255, 255, 255, 0.15); border-radius: 4px; box-shadow: 0 0 0 2px var(--primary); animation: pulse_border 0.5s infinite alternate; }
+  @keyframes pulse_border { from { box-shadow: 0 0 0 1px var(--primary); } to { box-shadow: 0 0 10px 2px var(--primary); } }
+
+  #visualizer, .compare-canvas {
+    width: 100%;
+    height: 300px;
+    border-radius: var(--radius-lg);
+    background: #000;
+    margin-bottom: 1.25rem;
+    border: 1px solid rgba(255,255,255,0.06);
+    display: block;
+  }
+
+  .btn-group { display: flex; gap: 1rem; margin-top: 1rem; }
+  @media (max-width: 640px) { .btn-group { flex-direction: column; } }
+  .btn {
+    flex: 1;
+    padding: 0.95rem;
+    border: none;
+    border-radius: var(--radius-md);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.94rem;
+    font-weight: 800;
+    cursor: pointer;
+    transition: var(--transition);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+  }
+
+  .btn-play { background: linear-gradient(135deg, var(--primary), #0077ff); color: #000; box-shadow: 0 0 20px var(--primary-glow); }
+  .btn-play:hover { transform: translateY(-2px); box-shadow: 0 10px 30px var(--primary-glow); filter: brightness(1.15); }
+  .btn-stop { background: rgba(239, 68, 68, 0.1); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
+  .btn-stop:hover { background: rgba(239, 68, 68, 0.2); }
+  .btn-mut { background: rgba(255, 0, 85, 0.15); color: var(--mutation); border: 1px solid var(--mutation); }
+  .btn-mut:hover { background: var(--mutation); color: white; box-shadow: 0 0 20px var(--mutation-glow); }
+  .btn-download { background: rgba(0, 240, 255, 0.1); color: var(--primary); border: 1px solid rgba(0, 240, 255, 0.35); }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; margin-bottom: 1.5rem; }
+  @media (max-width: 760px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+  .stat-card { background: rgba(0,0,0,0.42); padding: 1rem; border-radius: var(--radius-md); text-align: center; border: 1px solid rgba(255,255,255,0.06); }
+  .stat-val { font-size: 1.35rem; font-weight: 800; margin-top: 0.5rem; font-family: 'Fira Code', monospace; }
+
+  .aa-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 1rem; max-height: 310px; overflow-y: auto; padding-right: 10px; }
+  .aa-card { background: rgba(0,0,0,0.42); border-radius: var(--radius-md); padding: 1rem; border-left: 4px solid transparent; transition: var(--transition); position: relative; }
+  .aa-card.active { transform: scale(1.04); background: rgba(255,255,255,0.1); z-index: 10; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+  .aa-card.start-codon::after, .aa-card.stop-codon::after {
+    position: absolute;
+    top: 0.55rem;
+    right: 0.65rem;
+    font-size: 0.65rem;
+    font-weight: 900;
+    letter-spacing: 1px;
+  }
+  .aa-card.start-codon::after { content: 'START'; color: var(--primary); }
+  .aa-card.stop-codon::after { content: 'STOP'; color: #94a3b8; }
+  .aa-codon { font-family: 'Fira Code', monospace; font-size: 1.1rem; font-weight: 800; letter-spacing: 2px; }
+  .aa-name { font-size: 0.84rem; color: var(--text-muted); margin-top: 0.2rem; }
+  .aa-prop { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.68rem; font-weight: 800; text-transform: uppercase; margin-top: 0.5rem; }
+  .prop-nonpolar { border-color: var(--prop-nonpolar); }
+  .prop-nonpolar .aa-prop { background: rgba(16, 185, 129, 0.12); color: var(--prop-nonpolar); }
+  .prop-polar { border-color: var(--prop-polar); }
+  .prop-polar .aa-prop { background: rgba(59, 130, 246, 0.12); color: var(--prop-polar); }
+  .prop-basic { border-color: var(--prop-basic); }
+  .prop-basic .aa-prop { background: rgba(139, 92, 246, 0.12); color: var(--prop-basic); }
+  .prop-acidic { border-color: var(--prop-acidic); }
+  .prop-acidic .aa-prop { background: rgba(239, 68, 68, 0.12); color: var(--prop-acidic); }
+  .prop-stop { border-color: var(--prop-stop); }
+  .prop-stop .aa-prop { background: rgba(100, 116, 139, 0.12); color: var(--prop-stop); }
+
+  .translation-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    margin: 0 0 1.5rem;
+    padding: 1rem;
+    background: rgba(0,0,0,0.38);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: var(--radius-md);
+    font-family: 'Fira Code', monospace;
+  }
+  .peptide-token {
+    min-width: 34px;
+    padding: 0.35rem 0.45rem;
+    border-radius: 6px;
+    text-align: center;
+    background: rgba(255,255,255,0.06);
+    color: var(--text-main);
+  }
+  .peptide-token.start { outline: 1px solid var(--primary); box-shadow: 0 0 12px rgba(0, 240, 255, 0.2); }
+  .peptide-token.stop { background: rgba(100, 116, 139, 0.28); outline: 1px solid rgba(148, 163, 184, 0.55); }
+
+  .mutation-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1.5rem; }
+  @media (max-width: 760px) { .mutation-grid { grid-template-columns: 1fr; } }
+  .mutation-card { background: rgba(0,0,0,0.42); border: 1px solid rgba(255,255,255,0.06); border-radius: var(--radius-md); padding: 1.15rem; display: flex; flex-direction: column; gap: 0.5rem; transition: var(--transition); }
+  .mutation-card:hover { border-color: rgba(255, 0, 85, 0.35); transform: translateY(-2px); }
+  .mutation-header { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; }
+  .mutation-title { font-weight: 800; color: var(--text-main); font-size: 1.05rem; }
+  .info-btn { background: rgba(255,255,255,0.1); color: var(--text-muted); border: none; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-weight: bold; cursor: pointer; transition: var(--transition); flex: 0 0 auto; }
+  .info-btn:hover { background: var(--primary); color: #000; }
+  .diff-viewer { background: rgba(0,0,0,0.72); border: 1px solid rgba(255,255,255,0.1); border-radius: var(--radius-lg); padding: 1.5rem; margin-bottom: 1.5rem; max-height: 400px; overflow-y: auto; }
+  .diff-row { display: flex; gap: 0.5rem; align-items: flex-start; margin-bottom: 0.5rem; font-family: 'Fira Code', monospace; font-size: 1rem; }
+  .diff-label { width: 100px; color: var(--text-muted); font-family: 'Outfit', sans-serif; font-size: 0.86rem; text-transform: uppercase; flex: 0 0 auto; }
+  .diff-seq { display: flex; flex-wrap: wrap; gap: 4px; flex: 1; }
+  .codon-box { padding: 4px 6px; border-radius: 4px; background: rgba(255,255,255,0.05); text-align: center; position: relative; }
+  .codon-box.start { outline: 1px solid var(--primary); }
+  .codon-box.stop { outline: 1px solid #94a3b8; }
+  .codon-box.mutated { background: rgba(255, 0, 85, 0.2); border: 1px solid var(--mutation); color: #fff; text-shadow: 0 0 5px var(--mutation); }
+  .codon-aa { display: block; font-size: 0.68rem; color: var(--text-muted); margin-top: 2px; }
+
+  .compare-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+  @media (max-width: 900px) { .compare-grid { grid-template-columns: 1fr; } }
+  .compare-pane { background: rgba(0,0,0,0.34); border: 1px solid rgba(255,255,255,0.06); border-radius: var(--radius-lg); padding: 1rem; }
+  .compare-textarea { min-height: 130px; font: 0.95rem/1.55 'Fira Code', monospace; resize: vertical; }
+  .compare-canvas { height: 190px; border-radius: var(--radius-md); }
+  .compare-meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; color: var(--text-muted); font-size: 0.82rem; }
+  .compare-meta strong { display: block; color: var(--text-main); font-family: 'Fira Code', monospace; margin-top: 0.2rem; }
+
+  .protein-stage {
+    margin: 0 0 1.5rem;
+    padding: 1rem;
+    background:
+      linear-gradient(180deg, rgba(0,240,255,0.06), transparent),
+      rgba(0,0,0,0.38);
+    border: 1px solid rgba(0,240,255,0.12);
+    border-radius: var(--radius-lg);
+  }
+  .protein-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 0.8rem;
+    color: var(--text-muted);
+    font-size: 0.82rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+  .protein-head strong {
+    color: var(--primary);
+    font-family: 'Fira Code', monospace;
+  }
+  #protein-canvas {
+    width: 100%;
+    height: 340px;
+    display: block;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(0,240,255,0.09), transparent 42%),
+      #020405;
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: var(--radius-md);
+  }
+
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.72); backdrop-filter: blur(5px); z-index: 1000; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: var(--transition); padding: 1rem; }
+  .modal-overlay.active { opacity: 1; pointer-events: all; }
+  .modal-box { background: rgba(15,20,25,0.96); border: 1px solid rgba(0, 240, 255, 0.3); border-radius: var(--radius-lg); padding: 2rem; max-width: 540px; width: 100%; transform: translateY(20px); transition: var(--transition); box-shadow: 0 20px 50px rgba(0,0,0,0.5); }
+  .modal-overlay.active .modal-box { transform: translateY(0); }
+  .modal-title { font-size: 1.4rem; color: var(--primary); margin-bottom: 1rem; }
+  .modal-close { margin-top: 1.5rem; width: 100%; background: rgba(255,255,255,0.1); border: none; color: white; padding: 0.8rem; border-radius: var(--radius-md); cursor: pointer; font-weight: 700; font-family: 'Outfit'; transition: var(--transition); }
+  .modal-close:hover { background: rgba(255,255,255,0.2); }
+</style>
+</head>
+<body>
+<div class="app-container">
+  <aside class="panel">
+    <h1>RNA Codón Syn<span style="color:var(--text-main); -webkit-text-fill-color:var(--text-main)">thesia</span></h1>
+    <p style="color:var(--text-muted); font-size:0.85rem; margin-bottom:2rem;">Motor Bioinformático Musical por Codones v1.0</p>
+
+    <h2>⚙️ Motor de Síntesis</h2>
+    <div class="control-group">
+      <label>Biblioteca Genética</label>
+      <select id="preset-select">
+        <option value="oxytocin">Oxitocina</option>
+        <option value="insulin">Insulina</option>
+        <option value="hemoglobin">Hemoglobina Beta</option>
+        <option value="spike">Proteína Spike</option>
+        <option value="gfp">GFP</option>
+        <option value="endorphin">Beta-Endorfina</option>
+        <option value="collagen">Colágeno Tipo I</option>
+      </select>
+    </div>
+
+    <div class="flex-row">
+      <div class="control-group">
+        <label>Tempo: <span id="bpm-val">120</span> BPM</label>
+        <input type="range" id="bpm" min="60" max="240" value="120">
+      </div>
+      <div class="control-group">
+        <label>División</label>
+        <select id="division">
+          <option value="0.25">Semicorcheas</option>
+          <option value="0.5" selected>Corcheas</option>
+          <option value="1">Negras</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="flex-row">
+      <select id="root-note" hidden>
+        <option value="F#" selected>Fa#</option>
+      </select>
+      <div class="control-group">
+        <label>Escala decorativa: cada codón mantiene su nota fija</label>
+        <select id="scale-type">
+          <option value="major">Mayor</option>
+          <option value="minor">Menor Natural</option>
+          <option value="pentatonic" selected>Pentatónica</option>
+          <option value="dorian">Dórica</option>
+          <option value="lydian">Lidia</option>
+          <option value="japanese">Japonesa In Sen</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label>Timbre Sintetizador</label>
+      <select id="synth-type">
+        <option value="fm">FM Pluck</option>
+        <option value="sawtooth">Sierra Analógica</option>
+        <option value="sine">Senoidal Pura</option>
+        <option value="square">Onda Cuadrada</option>
+      </select>
+    </div>
+
+    <div class="flex-row">
+      <div class="control-group">
+        <label>Reverb</label>
+        <input type="range" id="fx-reverb" min="0" max="1" step="0.05" value="0.6">
+      </div>
+      <div class="control-group">
+        <label>Delay</label>
+        <input type="range" id="fx-delay" min="0" max="1" step="0.05" value="0.4">
+      </div>
+    </div>
+
+    <div class="btn-group">
+      <button id="btn-play" class="btn btn-play">▶ Sintetizar</button>
+      <button id="btn-stop" class="btn btn-stop">■ Detener</button>
+    </div>
+  </aside>
+
+  <main class="panel">
+    <div class="tabs-header">
+      <button class="ws-tab active" data-target="ws-sequencer">🧬 Secuenciador</button>
+      <button class="ws-tab" data-target="ws-mutations">🦠 Mutaciones</button>
+      <button class="ws-tab" data-target="ws-compare">⚖️ Comparador</button>
+    </div>
+
+    <section id="ws-sequencer" class="ws-content active">
+      <div class="stats-grid">
+        <div class="stat-card"><div style="font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;">Longitud</div><div class="stat-val" id="stat-len">0</div></div>
+        <div class="stat-card"><div style="font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;">GC %</div><div class="stat-val" id="stat-gc">0%</div></div>
+        <div class="stat-card"><div style="font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;">Codones</div><div class="stat-val" id="stat-codons">0</div></div>
+        <div class="stat-card"><div style="font-size:0.8rem;color:var(--text-muted);text-transform:uppercase;">Ribosoma</div><div class="stat-val" id="stat-status" style="color:var(--primary);">Esperando</div></div>
+      </div>
+
+      <div class="editor-wrapper">
+        <textarea id="rna-input" spellcheck="false" placeholder="Ingresa secuencia ADN/ARN. Cada codón de 3 bases sonará como una nota fija."></textarea>
+        <div id="rna-visual"></div>
+      </div>
+
+      <canvas id="visualizer"></canvas>
+      <div class="protein-stage">
+        <div class="protein-head">
+          <span>Proteína en formación</span>
+          <strong id="protein-status">0 aa</strong>
+        </div>
+        <canvas id="protein-canvas"></canvas>
+      </div>
+      <div class="btn-group" style="margin-bottom:1.5rem;">
+        <button id="btn-download-spectrogram" class="btn btn-download">▣ Capturar espectrógrafo</button>
+        <button id="btn-download-wav" class="btn btn-download">⬇ Descargar audio WAV</button>
+      </div>
+
+      <h2>🧾 Polipéptido compacto</h2>
+      <div id="peptide-strip" class="translation-strip"></div>
+
+      <h2>🔬 Cadena de Polipéptidos</h2>
+      <div id="aa-container" class="aa-grid"></div>
+    </section>
+
+    <section id="ws-mutations" class="ws-content">
+      <h2>🧬 Inyectar Variabilidad Genética</h2>
+      <p style="color:var(--text-muted); margin-bottom:1.5rem;">Aplica mutaciones y observa cómo cambian la traducción, la visualización y la música.</p>
+      <div class="mutation-grid">
+        <article class="mutation-card">
+          <div class="mutation-header"><span class="mutation-title">Silenciosa</span><button class="info-btn" data-modal="silent">i</button></div>
+          <p style="font-size:0.85rem;color:var(--text-muted);">Cambia una base pero conserva el mismo aminoácido.</p>
+          <button class="btn btn-mut" data-mutation="silent" style="margin-top:auto;padding:0.55rem;">Generar</button>
+        </article>
+        <article class="mutation-card">
+          <div class="mutation-header"><span class="mutation-title">Cambio de Sentido</span><button class="info-btn" data-modal="missense">i</button></div>
+          <p style="font-size:0.85rem;color:var(--text-muted);">Produce un aminoácido diferente.</p>
+          <button class="btn btn-mut" data-mutation="missense" style="margin-top:auto;padding:0.55rem;">Generar</button>
+        </article>
+        <article class="mutation-card">
+          <div class="mutation-header"><span class="mutation-title">Sin Sentido</span><button class="info-btn" data-modal="nonsense">i</button></div>
+          <p style="font-size:0.85rem;color:var(--text-muted);">Crea un codón STOP prematuro.</p>
+          <button class="btn btn-mut" data-mutation="nonsense" style="margin-top:auto;padding:0.55rem;">Generar</button>
+        </article>
+        <article class="mutation-card">
+          <div class="mutation-header"><span class="mutation-title">Frameshift</span><button class="info-btn" data-modal="frameshift">i</button></div>
+          <p style="font-size:0.85rem;color:var(--text-muted);">Inserta una base y desplaza el marco de lectura.</p>
+          <button class="btn btn-mut" data-mutation="frameshift" style="margin-top:auto;padding:0.55rem;">Generar</button>
+        </article>
+      </div>
+
+      <h2>🔍 Comparador de Secuencias</h2>
+      <div class="diff-viewer" id="diff-viewer">
+        <p style="color:var(--text-muted); text-align:center; margin-top:2rem;">Aplica una mutación arriba para ver los cambios.</p>
+      </div>
+      <button id="btn-load-mutation" class="btn btn-play" style="display:none;width:100%;">🎵 Cargar mutación y escuchar</button>
+    </section>
+
+    <section id="ws-compare" class="ws-content">
+      <h2>⚖️ Pantalla Dividida</h2>
+      <p style="color:var(--text-muted); margin-bottom:1.5rem;">Compara dos secuencias, sus firmas visuales y sus sonidos simultáneamente.</p>
+      <div class="compare-grid">
+        <section class="compare-pane">
+          <h3>Secuencia A</h3>
+          <textarea id="compare-a" class="compare-textarea" spellcheck="false"></textarea>
+          <canvas id="compare-canvas-a" class="compare-canvas"></canvas>
+          <div class="compare-meta" id="compare-meta-a"></div>
+        </section>
+        <section class="compare-pane">
+          <h3>Secuencia B</h3>
+          <textarea id="compare-b" class="compare-textarea" spellcheck="false"></textarea>
+          <canvas id="compare-canvas-b" class="compare-canvas"></canvas>
+          <div class="compare-meta" id="compare-meta-b"></div>
+        </section>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-play" id="btn-load-compare">Cargar actual + mutada</button>
+        <button class="btn btn-play" id="btn-play-compare">▶ Escuchar comparación</button>
+        <button class="btn btn-stop" id="btn-stop-compare">■ Detener comparación</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal-box">
+    <div class="modal-title" id="modal-title">Título</div>
+    <p id="modal-text" style="color:var(--text-muted); line-height:1.6; font-size:1.04rem;"></p>
+    <button class="modal-close" id="modal-close">Entendido</button>
+  </div>
+</div>
+
+<script>
+const AMINO_ACIDS = {
+  Ala:{name:'Alanina',type:'nonpolar',abbr:'A'}, Val:{name:'Valina',type:'nonpolar',abbr:'V'}, Leu:{name:'Leucina',type:'nonpolar',abbr:'L'},
+  Ile:{name:'Isoleucina',type:'nonpolar',abbr:'I'}, Pro:{name:'Prolina',type:'nonpolar',abbr:'P'}, Phe:{name:'Fenilalanina',type:'nonpolar',abbr:'F'},
+  Trp:{name:'Triptófano',type:'nonpolar',abbr:'W'}, Met:{name:'Metionina',type:'nonpolar',abbr:'M'}, Gly:{name:'Glicina',type:'nonpolar',abbr:'G'},
+  Ser:{name:'Serina',type:'polar',abbr:'S'}, Thr:{name:'Treonina',type:'polar',abbr:'T'}, Cys:{name:'Cisteína',type:'polar',abbr:'C'},
+  Tyr:{name:'Tirosina',type:'polar',abbr:'Y'}, Asn:{name:'Asparagina',type:'polar',abbr:'N'}, Gln:{name:'Glutamina',type:'polar',abbr:'Q'},
+  Lys:{name:'Lisina',type:'basic',abbr:'K'}, Arg:{name:'Arginina',type:'basic',abbr:'R'}, His:{name:'Histidina',type:'basic',abbr:'H'},
+  Asp:{name:'Ácido Aspártico',type:'acidic',abbr:'D'}, Glu:{name:'Ácido Glutámico',type:'acidic',abbr:'E'}, Stop:{name:'Codón de Parada',type:'stop',abbr:'*'}
+};
+
+const CODON_TABLE = {
+  UUU:'Phe',UUC:'Phe',UUA:'Leu',UUG:'Leu', UCU:'Ser',UCC:'Ser',UCA:'Ser',UCG:'Ser', UAU:'Tyr',UAC:'Tyr',UAA:'Stop',UAG:'Stop', UGU:'Cys',UGC:'Cys',UGA:'Stop',UGG:'Trp',
+  CUU:'Leu',CUC:'Leu',CUA:'Leu',CUG:'Leu', CCU:'Pro',CCC:'Pro',CCA:'Pro',CCG:'Pro', CAU:'His',CAC:'His',CAA:'Gln',CAG:'Gln', CGU:'Arg',CGC:'Arg',CGA:'Arg',CGG:'Arg',
+  AUU:'Ile',AUC:'Ile',AUA:'Ile',AUG:'Met', ACU:'Thr',ACC:'Thr',ACA:'Thr',ACG:'Thr', AAU:'Asn',AAC:'Asn',AAA:'Lys',AAG:'Lys', AGU:'Ser',AGC:'Ser',AGA:'Arg',AGG:'Arg',
+  GUU:'Val',GUC:'Val',GUA:'Val',GUG:'Val', GCU:'Ala',GCC:'Ala',GCA:'Ala',GCG:'Ala', GAU:'Asp',GAC:'Asp',GAA:'Glu',GAG:'Glu', GGU:'Gly',GGC:'Gly',GGA:'Gly',GGG:'Gly'
+};
+
+const PRESETS = {
+  oxytocin:'AUGUGCUACCUGCAGAAUUGCCCCCGGGGA',
+  insulin:'AUGGCCCUGUGGAUGCGCCUCCUGCCCCUGCUGGCGCUGCUGGCCCUCUGGGGACCUGACCCAGCCGCAGCCUUUGUGAACCAACACCUGUGCGGCUCACACCUGGUGGAAGCUCUCUACCUAGUGUGCGGGGAACGAGGCUUCUUCUACACACCCAAGACCCGCCGGGAGGCAGAGGACCUGCAGGUGGGGCAGGUGGAGCUGGGCGGCGGCCCUGGUGCAGGCAGCCUGCAGCCCUUGGCCCUGGAGGGGUCCCUGCAGAAGCGUGGCAUUGUGGAACAAUGCUGUACCAGCAUCUGCUCCCUCUACCAGCUGGAGAACUACUGCAACUAG',
+  hemoglobin:'AUGGUGCACCUUACUGAUGCUGAGGAGAAGUCUGCCGUUACUGCCCUGUGGGGCAAGGUGAACGUGGAUGAAGUUGGUGGUGAGGCCCUCGGGCAG',
+  spike:'AUGUUUGUUUUUCUUGUUUUAUUGCCACUAGUCUGUUGACUACCAUUGUGAUCACAGCUGGUGCUUUGACACCUUUGGUGCUACUGGUGUUGCUGUUGCU',
+  gfp:'AUGAGUAAAGGAGAAGAACUUUUCACUGGAGUUGUCCCAAUUCUUGUUGAUUUAGGACAAACUGCUAGAGCUGGAAAAGUAUGCAAAGGUGAAGUAAAUUUGUCAAAGAAUACUGAUCUGGAAAAUUGAAACAAUACUGAAAACGGUGUAACUAAACUA',
+  endorphin:'AUGUACGGUGGUUUCAUGACCUCCGAGAAGAGCCAAACUCCUCUGGUUACUCUUAAAAAAA',
+  collagen:'AUGUUCAGCUUUGUGGGACUUUACUUGCUGGCCUGCCUGCUUCCCGGGGCCCUUGGGCCGGGCGGCCCUGGCGGUCCCGGUGGGCCUGGAGGACCCGGUGGACCCGGUGGACCCGGU'
+};
+
+const SCALES = {
+  major:[0,2,4,5,7,9,11], minor:[0,2,3,5,7,8,10], pentatonic:[0,2,4,7,9],
+  dorian:[0,2,3,5,7,9,10], lydian:[0,2,4,6,7,9,11], japanese:[0,1,5,7,8]
+};
+const NOTES = {C:0,'C#':1,D:2,'D#':3,E:4,F:5,'F#':6,G:7,'G#':8,A:9,'A#':10,B:11};
+const BASE_DEGREES = {G:0,C:2,A:4,U:6};
+const CODON_ORDER = Object.keys(CODON_TABLE).sort();
+const CODON_MIDI = Object.fromEntries(CODON_ORDER.map((codon, index) => [codon, 48 + index]));
+
+function getFixedCodonFreq(codon) {
+  const midiNote = CODON_MIDI[codon] ?? 60;
+  return 440 * Math.pow(2, (midiNote - 69) / 12);
+}
+const CHORD_TYPES = {nonpolar:[0,2,4], polar:[0,2,5], basic:[0,3,4], acidic:[0,1,4], stop:[]};
+
+let audioCtx, masterGain, compressor, analyser, reverbNode, reverbGain, delayNode, delayFeedback, delayOutGain;
+let isPlaying = false, sequence = '', codonData = [], nextNoteTime = 0, currentCodonIdx = 0, scheduleTimer, activeMutationType = '';
+let currentMutatedSequence = '', compareTimers = [];
+let proteinCanvas, proteinCtx, proteinNodes = [], proteinAnimationStarted = false, proteinStartTime = 0, proteinFinalTime = null;
+
+const dom = {
+  input:document.getElementById('rna-input'), visual:document.getElementById('rna-visual'), preset:document.getElementById('preset-select'),
+  bpm:document.getElementById('bpm'), bpmVal:document.getElementById('bpm-val'), div:document.getElementById('division'),
+  root:document.getElementById('root-note'), scale:document.getElementById('scale-type'), synth:document.getElementById('synth-type'),
+  reverb:document.getElementById('fx-reverb'), delay:document.getElementById('fx-delay'), btnPlay:document.getElementById('btn-play'),
+  btnStop:document.getElementById('btn-stop'), statLen:document.getElementById('stat-len'), statGc:document.getElementById('stat-gc'),
+  statCodons:document.getElementById('stat-codons'), statStatus:document.getElementById('stat-status'), aaContainer:document.getElementById('aa-container'),
+  peptide:document.getElementById('peptide-strip'), proteinStatus:document.getElementById('protein-status')
+};
+
+function cleanSequence(raw) { return String(raw || '').toUpperCase().replace(/T/g,'U').replace(/[^GUAC]/g,''); }
+
+function parseCodons(seq) {
+  const codons = [];
+  for (let i = 0; i < seq.length - 2; i += 3) {
+    const triplet = seq.substring(i, i + 3);
+    const aaKey = CODON_TABLE[triplet] || 'Stop';
+    codons.push({ triplet, aaKey, ...(AMINO_ACIDS[aaKey] || AMINO_ACIDS.Stop) });
+  }
+  return codons;
+}
+
+function updateVisuals(seq) {
+  dom.statLen.textContent = seq.length;
+  const gcCount = (seq.match(/[GC]/g) || []).length;
+  dom.statGc.textContent = seq.length ? Math.round((gcCount / seq.length) * 100) + '%' : '0%';
+  codonData = parseCodons(seq);
+  dom.statCodons.textContent = codonData.length;
+  dom.visual.innerHTML = [...seq].map((base, i) => `<span class="base-${base}" id="base-${i}">${base}</span>`).join('');
+  dom.peptide.innerHTML = codonData.map(c => `<span class="peptide-token${c.triplet === 'AUG' ? ' start' : ''}${c.type === 'stop' ? ' stop' : ''}" title="${c.triplet} · ${c.name}">${c.abbr}</span>`).join('');
+  dom.aaContainer.innerHTML = codonData.map((c, i) => `
+    <div class="aa-card prop-${c.type}${c.triplet === 'AUG' ? ' start-codon' : ''}${c.type === 'stop' ? ' stop-codon' : ''}" id="aa-card-${i}">
+      <div class="aa-codon">${c.triplet}</div>
+      <div class="aa-name">${c.name}</div>
+      <div class="aa-prop">${c.type}</div>
+    </div>`).join('');
+  resetProteinChain();
+}
+
+function initProteinCanvas() {
+  proteinCanvas = document.getElementById('protein-canvas');
+  if (!proteinCanvas) return;
+  proteinCtx = proteinCanvas.getContext('2d');
+  if (!proteinAnimationStarted) {
+    proteinAnimationStarted = true;
+    proteinStartTime = performance.now();
+    requestAnimationFrame(animateProtein);
+  }
+}
+
+function resetProteinChain() {
+  proteinNodes = [];
+  proteinFinalTime = null;
+  if (dom.proteinStatus) dom.proteinStatus.textContent = '0 aa';
+  initProteinCanvas();
+}
+
+function updateProteinChain(aminoAcid) {
+  initProteinCanvas();
+  proteinFinalTime = null;
+  if (!aminoAcid || aminoAcid.type === 'stop') return;
+  const index = proteinNodes.length;
+  proteinNodes.push({
+    ...aminoAcid,
+    index,
+    createdAt: performance.now(),
+    phase: Math.random() * Math.PI * 2
+  });
+  if (dom.proteinStatus) dom.proteinStatus.textContent = `${proteinNodes.length} aa`;
+}
+
+function finalizeProteinChain() {
+  if (!proteinNodes.length) return;
+  proteinFinalTime = (performance.now() - proteinStartTime) / 1000;
+  if (dom.proteinStatus) dom.proteinStatus.textContent = `${proteinNodes.length} aa · plegada`;
+}
+
+function resizeProteinCanvas() {
+  if (!proteinCanvas) return { width: 0, height: 0, ratio: 1 };
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.max(1, proteinCanvas.clientWidth);
+  const height = Math.max(1, proteinCanvas.clientHeight);
+  if (proteinCanvas.width !== Math.floor(width * ratio) || proteinCanvas.height !== Math.floor(height * ratio)) {
+    proteinCanvas.width = Math.floor(width * ratio);
+    proteinCanvas.height = Math.floor(height * ratio);
+  }
+  return { width: proteinCanvas.width, height: proteinCanvas.height, ratio };
+}
+
+function proteinColor(type) {
+  return {
+    nonpolar: '#10b981',
+    polar: '#3b82f6',
+    basic: '#8b5cf6',
+    acidic: '#ef4444',
+    stop: '#64748b'
+  }[type] || '#94a3b8';
+}
+
+function getFoldedProteinPositions(time, width, height) {
+  const count = Math.max(1, proteinNodes.length);
+  const cx = width / 2;
+  const cy = height / 2;
+  const maxRadius = Math.min(width, height) * 0.46;
+  const compactness = Math.min(0.82, count / 72);
+  const lineSpan = Math.max(1, width * 0.9);
+  const lineStart = cx - lineSpan / 2;
+  return proteinNodes.map((node, i) => {
+    const progress = count === 1 ? 0 : i / (count - 1);
+    const lineX = count === 1 ? cx : lineStart + progress * lineSpan;
+    const lineY = cy + Math.sin(i * 0.58 + time) * height * 0.2;
+    const turn = i * 0.64 + time * 0.24;
+    const spiralRadius = maxRadius * (0.28 + 0.72 * (1 - progress * 0.58));
+    const depth = Math.sin(turn * 0.9 + node.phase * 0.16);
+    const perspective = 1 + depth * 0.16;
+    const helixX = cx + Math.cos(turn + node.phase * 0.08) * spiralRadius * perspective;
+    const helixY = cy + Math.sin(turn * 1.18) * spiralRadius * 0.7 + Math.cos(i * 0.38 + time * 0.55) * height * 0.06;
+    const typeBias = { nonpolar: 0.92, polar: 1.04, basic: 1.09, acidic: 1.1 }[node.type] || 1;
+    const attractX = cx + (helixX - cx) * typeBias;
+    const attractY = cy + (helixY - cy) * typeBias;
+    const breathe = Math.sin(time * 1.2 + i * 0.4) * (4 + compactness * 5);
+    return {
+      x: lineX * (1 - compactness) + attractX * compactness + Math.cos(time + i) * breathe,
+      y: lineY * (1 - compactness) + attractY * compactness + Math.sin(time * 0.9 + i) * breathe,
+      z: depth,
+      scale: perspective,
+      node
+    };
+  });
+}
+
+function animateProtein(now = performance.now()) {
+  requestAnimationFrame(animateProtein);
+  initProteinCanvas();
+  if (!proteinCtx || !proteinCanvas) return;
+  const { width, height, ratio } = resizeProteinCanvas();
+  const time = (now - proteinStartTime) / 1000;
+  proteinCtx.clearRect(0, 0, width, height);
+  proteinCtx.fillStyle = '#020405';
+  proteinCtx.fillRect(0, 0, width, height);
+
+  proteinCtx.save();
+  proteinCtx.globalAlpha = 0.32;
+  proteinCtx.strokeStyle = 'rgba(0,240,255,0.18)';
+  proteinCtx.lineWidth = ratio;
+  const grid = 34 * ratio;
+  for (let x = 0; x < width; x += grid) {
+    proteinCtx.beginPath();
+    proteinCtx.moveTo(x, 0);
+    proteinCtx.lineTo(x, height);
+    proteinCtx.stroke();
+  }
+  for (let y = 0; y < height; y += grid) {
+    proteinCtx.beginPath();
+    proteinCtx.moveTo(0, y);
+    proteinCtx.lineTo(width, y);
+    proteinCtx.stroke();
+  }
+  proteinCtx.restore();
+
+  const displayTime = proteinFinalTime ?? time;
+  const positions = getFoldedProteinPositions(displayTime, width, height);
+  if (!positions.length) {
+    proteinCtx.fillStyle = 'rgba(139,155,180,0.72)';
+    proteinCtx.font = `${13 * ratio}px Outfit, sans-serif`;
+    proteinCtx.textAlign = 'center';
+    proteinCtx.fillText('La cadena proteica aparecerá durante la traducción', width / 2, height / 2);
+    return;
+  }
+
+  for (let i = 0; i < positions.length; i++) {
+    for (let j = i + 4; j < positions.length; j += 3) {
+      const a = positions[i], b = positions[j];
+      const sameHydrophobic = a.node.type === 'nonpolar' && b.node.type === 'nonpolar';
+      const ionicPair = (a.node.type === 'basic' && b.node.type === 'acidic') || (a.node.type === 'acidic' && b.node.type === 'basic');
+      if (!sameHydrophobic && !ionicPair) continue;
+      const dx = a.x - b.x, dy = a.y - b.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance > Math.min(width, height) * 0.36) continue;
+      proteinCtx.beginPath();
+      proteinCtx.moveTo(a.x, a.y);
+      proteinCtx.lineTo(b.x, b.y);
+      proteinCtx.strokeStyle = sameHydrophobic ? 'rgba(16,185,129,0.22)' : 'rgba(255,255,255,0.24)';
+      proteinCtx.lineWidth = (sameHydrophobic ? 1.15 : 1.6) * ratio;
+      proteinCtx.setLineDash([4 * ratio, 7 * ratio]);
+      proteinCtx.stroke();
+      proteinCtx.setLineDash([]);
+    }
+  }
+
+  for (let i = 1; i < positions.length; i++) {
+    const prev = positions[i - 1], curr = positions[i];
+    const typeWeight = { nonpolar: 2.8, polar: 2.2, basic: 2.6, acidic: 2.4 }[curr.node.type] || 2;
+    const grad = proteinCtx.createLinearGradient(prev.x, prev.y, curr.x, curr.y);
+    grad.addColorStop(0, proteinColor(prev.node.type));
+    grad.addColorStop(1, proteinColor(curr.node.type));
+    proteinCtx.beginPath();
+    proteinCtx.moveTo(prev.x, prev.y);
+    const midX = (prev.x + curr.x) / 2;
+    const midY = (prev.y + curr.y) / 2 + Math.sin(time + i) * 12 * ratio;
+    proteinCtx.quadraticCurveTo(midX, midY, curr.x, curr.y);
+    proteinCtx.strokeStyle = grad;
+    proteinCtx.globalAlpha = 0.54;
+    proteinCtx.lineWidth = typeWeight * ratio;
+    proteinCtx.stroke();
+    proteinCtx.globalAlpha = 1;
+  }
+
+  [...positions].sort((a, b) => a.z - b.z).forEach(({ x, y, z, scale, node }, i) => {
+    const age = Math.max(0, (now - node.createdAt) / 1000);
+    const pulse = Math.max(0, 1 - age / 0.75);
+    const baseRadius = (6.8 + Math.min(3.6, proteinNodes.length / 32)) * ratio;
+    const radius = baseRadius * scale * (1 + pulse * 0.55 + Math.sin(displayTime * 3 + i) * 0.035);
+    const color = proteinColor(node.type);
+    proteinCtx.save();
+    proteinCtx.shadowColor = color;
+    proteinCtx.shadowBlur = (10 + Math.max(0, z) * 12 + pulse * 24) * ratio;
+    proteinCtx.beginPath();
+    proteinCtx.arc(x, y, radius, 0, Math.PI * 2);
+    proteinCtx.fillStyle = color;
+    proteinCtx.globalAlpha = 0.74 + Math.max(0, z) * 0.18;
+    proteinCtx.fill();
+    proteinCtx.lineWidth = 1.5 * ratio;
+    proteinCtx.strokeStyle = pulse > 0 ? '#ffffff' : 'rgba(255,255,255,0.32)';
+    proteinCtx.stroke();
+    proteinCtx.shadowBlur = 0;
+    proteinCtx.fillStyle = 'rgba(0,0,0,0.78)';
+    proteinCtx.font = `${8.5 * ratio}px "Fira Code", monospace`;
+    proteinCtx.textAlign = 'center';
+    proteinCtx.textBaseline = 'middle';
+    proteinCtx.fillText(node.abbr || '', x, y + 0.5 * ratio);
+    proteinCtx.restore();
+  });
+}
+
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  masterGain = audioCtx.createGain();
+  masterGain.gain.value = 0.78;
+  compressor = audioCtx.createDynamicsCompressor();
+  compressor.threshold.value = -24;
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 2048;
+  reverbNode = audioCtx.createConvolver();
+  const length = audioCtx.sampleRate * 2.4;
+  const impulse = audioCtx.createBuffer(2, length, audioCtx.sampleRate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = impulse.getChannelData(ch);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 4);
+  }
+  reverbNode.buffer = impulse;
+  delayNode = audioCtx.createDelay();
+  delayFeedback = audioCtx.createGain();
+  delayNode.delayTime.value = 0.333;
+  delayFeedback.gain.value = Number(dom.delay.value);
+  delayNode.connect(delayFeedback);
+  delayFeedback.connect(delayNode);
+  reverbGain = audioCtx.createGain();
+  reverbGain.gain.value = Number(dom.reverb.value);
+  reverbNode.connect(reverbGain).connect(compressor);
+  delayOutGain = audioCtx.createGain();
+  delayOutGain.gain.value = Number(dom.delay.value);
+  delayNode.connect(delayOutGain).connect(compressor);
+  masterGain.connect(compressor);
+  masterGain.connect(reverbNode);
+  masterGain.connect(delayNode);
+  compressor.connect(analyser);
+  analyser.connect(audioCtx.destination);
+  startVisualizer();
+}
+
+function getFreq(rootKey, scaleName, octave, degreeOffset) {
+  const scale = SCALES[scaleName] || SCALES.pentatonic;
+  const rootMidi = 60 + NOTES[rootKey] + octave * 12;
+  const octavesUp = Math.floor(degreeOffset / scale.length);
+  const scaleDegree = ((degreeOffset % scale.length) + scale.length) % scale.length;
+  const midiNote = rootMidi + scale[scaleDegree] + octavesUp * 12;
+  return 440 * Math.pow(2, (midiNote - 69) / 12);
+}
+
+function playSynth(freq, time, dur, type, velocity = 1) {
+  if (!audioCtx) return;
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  if (type === 'fm') {
+    const mod = audioCtx.createOscillator();
+    const modGain = audioCtx.createGain();
+    osc.type = 'sine';
+    mod.type = 'sine';
+    mod.frequency.value = freq * 2;
+    modGain.gain.setValueAtTime(freq * 3, time);
+    modGain.gain.exponentialRampToValueAtTime(10, time + dur * 0.5);
+    mod.connect(modGain);
+    modGain.connect(osc.frequency);
+    mod.start(time);
+    mod.stop(time + dur + 0.1);
+    filter.frequency.value = 5000;
+  } else {
+    osc.type = type;
+    filter.frequency.setValueAtTime(freq * 6, time);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(70, freq), time + dur * 0.8);
+  }
+  osc.frequency.setValueAtTime(freq, time);
+  gain.gain.setValueAtTime(0.0001, time);
+  const peak = 0.56 * velocity;
+  gain.gain.linearRampToValueAtTime(peak, time + 0.02);
+  gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * 0.28), time + dur * 0.32);
+  gain.gain.linearRampToValueAtTime(0.0001, time + dur);
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(masterGain);
+  osc.start(time);
+  osc.stop(time + dur + 0.1);
+}
+
+function playPad(freq, time, dur, velocity = 0.5) {
+  if (!audioCtx) return;
+  const osc1 = audioCtx.createOscillator(), osc2 = audioCtx.createOscillator();
+  const gain = audioCtx.createGain(), filter = audioCtx.createBiquadFilter();
+  osc1.type = 'sawtooth';
+  osc2.type = activeMutationType === 'silent' ? 'triangle' : 'square';
+  osc1.frequency.value = freq;
+  osc2.frequency.value = freq * 1.01;
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(freq * 1.5, time);
+  filter.frequency.linearRampToValueAtTime(freq * 3, time + dur / 2);
+  filter.frequency.linearRampToValueAtTime(freq * 1.5, time + dur);
+  gain.gain.setValueAtTime(0, time);
+  gain.gain.linearRampToValueAtTime(0.18 * velocity, time + dur * 0.28);
+  gain.gain.linearRampToValueAtTime(0, time + dur);
+  osc1.connect(filter);
+  osc2.connect(filter);
+  filter.connect(gain);
+  gain.connect(compressor);
+  gain.connect(reverbNode);
+  osc1.start(time);
+  osc2.start(time);
+  osc1.stop(time + dur + 0.1);
+  osc2.stop(time + dur + 0.1);
+}
+
+function playCodon(codon, time) {
+  const synthType = dom.synth.value;
+  const stepDur = ((60 / Number(dom.bpm.value)) * Number(dom.div.value) * 4) * 0.9;
+  const freq = getFixedCodonFreq(codon.triplet);
+  playSynth(freq, time, stepDur, synthType, 1.0);
+}
+
+function highlightCodon(idx) {
+  document.querySelectorAll('.ribosome-active').forEach(el => el.classList.remove('ribosome-active'));
+  document.querySelectorAll('.aa-card.active').forEach(el => el.classList.remove('active'));
+  if (idx >= codonData.length) return;
+  for (let i = 0; i < 3; i++) {
+    const el = document.getElementById(`base-${idx * 3 + i}`);
+    if (el) el.classList.add('ribosome-active');
+  }
+  const card = document.getElementById(`aa-card-${idx}`);
+  if (card) {
+    card.classList.add('active');
+  }
+}
+
+function scheduleNext() {
+  while (nextNoteTime < audioCtx.currentTime + 0.1) {
+    if (currentCodonIdx >= codonData.length) { finalizeProteinChain(); stopSequence(); return; }
+    const codon = codonData[currentCodonIdx];
+    playCodon(codon, nextNoteTime);
+    const idx = currentCodonIdx;
+    setTimeout(() => {
+      if (isPlaying) {
+        highlightCodon(idx);
+        updateProteinChain(codon);
+        dom.statStatus.textContent = `Codón ${idx + 1}/${codonData.length}`;
+      }
+    }, Math.max(0, (nextNoteTime - audioCtx.currentTime) * 1000));
+    const stepDuration = (60 / Number(dom.bpm.value)) * Number(dom.div.value) * 4;
+    nextNoteTime += stepDuration;
+    currentCodonIdx++;
+  }
+  scheduleTimer = setTimeout(scheduleNext, 25);
+}
+
+function playSequence() {
+  if (sequence.length < 3) return;
+  initAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  delayNode.delayTime.value = (60 / Number(dom.bpm.value)) * 0.75;
+  delayFeedback.gain.value = Number(dom.delay.value);
+  isPlaying = true;
+  currentCodonIdx = 0;
+  resetProteinChain();
+  nextNoteTime = audioCtx.currentTime + 0.1;
+  dom.btnPlay.innerHTML = '⏸ Pausa';
+  dom.btnPlay.style.background = 'var(--bg-surface-hover)';
+  dom.statStatus.textContent = 'Iniciando';
+  scheduleNext();
+}
+
+function stopSequence() {
+  isPlaying = false;
+  clearTimeout(scheduleTimer);
+  dom.btnPlay.innerHTML = '▶ Sintetizar';
+  dom.btnPlay.style.background = 'linear-gradient(135deg, var(--primary), #0077ff)';
+  dom.statStatus.textContent = 'Detenido';
+  document.querySelectorAll('.ribosome-active, .active').forEach(el => el.classList.remove('ribosome-active', 'active'));
+}
+
+function startVisualizer() {
+  const canvas = document.getElementById('visualizer');
+  const ctx = canvas.getContext('2d');
+  function draw() {
+    requestAnimationFrame(draw);
+    const ratio = window.devicePixelRatio || 1;
+    const W = canvas.width = canvas.clientWidth * ratio;
+    const H = canvas.height = canvas.clientHeight * ratio;
+    ctx.fillStyle = 'rgba(5, 5, 5, 0.23)';
+    ctx.fillRect(0, 0, W, H);
+    if (!analyser) return;
+    const bufferLength = analyser.frequencyBinCount;
+    const dataArray = new Uint8Array(bufferLength);
+    analyser.getByteFrequencyData(dataArray);
+    const cx = W / 2, cy = H / 2, radius = Math.min(cx, cy) * 0.36;
+    ctx.lineWidth = 2 * ratio;
+    for (let rings = 0; rings < 2; rings++) {
+      ctx.beginPath();
+      for (let i = 0; i < bufferLength; i += 8) {
+        const val = dataArray[i] / 255;
+        const r = radius + (val * radius * 1.5) * (rings === 0 ? 1 : -1);
+        const angle = (i / bufferLength) * Math.PI * 2 + Date.now() / 2000 * (rings === 0 ? 1 : -1);
+        const x = cx + Math.cos(angle) * r, y = cy + Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(0, 0, W, H);
+      grad.addColorStop(0, rings === 0 ? '#00f0ff' : '#7000ff');
+      grad.addColorStop(1, rings === 0 ? '#10b981' : '#f59e0b');
+      ctx.strokeStyle = grad;
+      ctx.stroke();
+    }
+    const barWidth = (W / bufferLength) * 4;
+    for (let i = 0; i < bufferLength; i += 4) {
+      const barHeight = (dataArray[i] / 255) * (H / 3);
+      ctx.fillStyle = `hsl(${(i / bufferLength) * 360}, 100%, 50%)`;
+      ctx.fillRect(i * barWidth, H - barHeight, Math.max(1, barWidth - 1), barHeight);
+    }
+  }
+  draw();
+}
+
+const MODAL_DATA = {
+  silent:{title:'Mutación Silenciosa',text:'Cambia una base, pero el codón resultante sigue codificando para el mismo aminoácido. En esta app mantiene la armonía y cambia ligeramente el timbre.'},
+  missense:{title:'Mutación de Cambio de Sentido',text:'Altera un codón y produce un aminoácido distinto. Musicalmente puede cambiar el acorde asociado a la propiedad química.'},
+  nonsense:{title:'Mutación Sin Sentido',text:'Crea un codón de parada prematuro. La sonificación se corta bruscamente al llegar a ese STOP.'},
+  frameshift:{title:'Desplazamiento del Marco',text:'Inserta una base y desplaza toda la lectura de tripletas desde ese punto. El resultado suele alterar muchos aminoácidos posteriores.'}
+};
+
+function showModal(type) {
+  document.getElementById('modal-title').textContent = MODAL_DATA[type].title;
+  document.getElementById('modal-text').textContent = MODAL_DATA[type].text;
+  document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('active'); }
+
+function applyMutation(type) {
+  const orig = cleanSequence(dom.input.value);
+  if (orig.length < 6) return alert('Secuencia muy corta para mutar.');
+  let mut = orig, applied = false;
+  activeMutationType = type;
+  if (type === 'silent') {
+    for (let i = 0; i < orig.length - 2; i += 3) {
+      const codon = orig.substring(i, i + 3);
+      const aa = CODON_TABLE[codon];
+      const alts = Object.keys(CODON_TABLE).filter(c => CODON_TABLE[c] === aa && c !== codon);
+      if (alts.length) { mut = orig.substring(0, i) + alts[0] + orig.substring(i + 3); applied = true; break; }
+    }
+  } else if (type === 'missense') {
+    for (let i = 3; i < orig.length - 2; i += 3) {
+      const codon = orig.substring(i, i + 3), aa = CODON_TABLE[codon];
+      for (const b of ['G','U','A','C']) {
+        if (b !== codon[0]) {
+          const newCod = b + codon.substring(1), newAa = CODON_TABLE[newCod];
+          if (newAa !== aa && newAa !== 'Stop') { mut = orig.substring(0, i) + newCod + orig.substring(i + 3); applied = true; break; }
+        }
+      }
+      if (applied) break;
+    }
+  } else if (type === 'nonsense') {
+    for (let i = 3; i < orig.length - 2; i += 3) {
+      const codon = orig.substring(i, i + 3);
+      for (let j = 0; j < 3; j++) {
+        for (const b of ['G','U','A','C']) {
+          const newCod = codon.substring(0, j) + b + codon.substring(j + 1);
+          if (b !== codon[j] && CODON_TABLE[newCod] === 'Stop') { mut = orig.substring(0, i) + newCod + orig.substring(i + 3); applied = true; break; }
+        }
+        if (applied) break;
+      }
+      if (applied) break;
+    }
+    if (!applied) {
+      const mid = Math.floor((orig.length / 3) / 2) * 3;
+      mut = orig.substring(0, mid) + 'UAA' + orig.substring(mid + 3);
+    }
+  } else if (type === 'frameshift') {
+    const bases = ['G','U','A','C'];
+    mut = orig.substring(0, 4) + bases[Math.floor(Math.random() * 4)] + orig.substring(4);
+  }
+  currentMutatedSequence = mut;
+  renderDiff(orig, mut);
+  document.getElementById('btn-load-mutation').style.display = 'flex';
+  updateComparePanels(true);
+}
+
+function renderDiff(orig, mut) {
+  const viewer = document.getElementById('diff-viewer');
+  const origCodons = parseCodons(orig);
+  const mutCodons = parseCodons(mut);
+  const renderRow = (label, codons, otherCodons, mutated) => `
+    <div class="diff-row" style="${mutated ? 'margin-top:1rem;' : ''}">
+      <div class="diff-label" style="${mutated ? 'color:var(--mutation);' : ''}">${label}:</div>
+      <div class="diff-seq">
+        ${codons.map((c, i) => {
+          const diff = mutated && (!otherCodons[i] || otherCodons[i].triplet !== c.triplet);
+          return `<div class="codon-box ${diff ? 'mutated' : ''} ${c.triplet === 'AUG' ? 'start' : ''} ${c.type === 'stop' ? 'stop' : ''}"><b>${c.triplet}</b><span class="codon-aa">${c.abbr}</span></div>`;
+        }).join('')}
+      </div>
+    </div>`;
+  const truncated = [];
+  for (const c of mutCodons) { truncated.push(c); if (c.type === 'stop') break; }
+  viewer.innerHTML = renderRow('Original', origCodons, mutCodons, false) + renderRow('Mutada', truncated, origCodons, true);
+}
+
+function drawSignature(canvas, seq) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d'), ratio = window.devicePixelRatio || 1;
+  const W = canvas.width = canvas.clientWidth * ratio, H = canvas.height = canvas.clientHeight * ratio;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, W, H);
+  const colors = {G:'#10b981', C:'#3b82f6', A:'#ef4444', U:'#f59e0b'};
+  const step = Math.max(2, W / Math.max(1, seq.length));
+  for (let i = 0; i < seq.length; i++) {
+    const amp = ({G:0.88,C:0.68,A:0.44,U:0.28})[seq[i]] || 0.2;
+    const bar = amp * H * (0.35 + ((i % 7) / 14));
+    ctx.fillStyle = colors[seq[i]] || '#fff';
+    ctx.fillRect(i * step, H - bar, Math.max(1, step - 1), bar);
+  }
+}
+
+function metaHtml(seq) {
+  const codons = parseCodons(seq);
+  const gc = seq.length ? Math.round(((seq.match(/[GC]/g) || []).length / seq.length) * 100) : 0;
+  const stops = codons.filter(c => c.type === 'stop').length;
+  return `<span>Longitud<strong>${seq.length}</strong></span><span>Codones<strong>${codons.length}</strong></span><span>GC / STOP<strong>${gc}% / ${stops}</strong></span>`;
+}
+
+function updateComparePanels(force = false) {
+  const a = document.getElementById('compare-a'), b = document.getElementById('compare-b');
+  if (!a || !b) return;
+  if (force || !a.value) a.value = cleanSequence(dom.input.value);
+  if (force || !b.value) b.value = cleanSequence(currentMutatedSequence || dom.input.value);
+  [a,b].forEach((field, idx) => {
+    field.value = cleanSequence(field.value);
+    const key = idx === 0 ? 'a' : 'b';
+    drawSignature(document.getElementById(`compare-canvas-${key}`), field.value);
+    document.getElementById(`compare-meta-${key}`).innerHTML = metaHtml(field.value);
+  });
+}
+
+function stopCompare() {
+  compareTimers.forEach(clearTimeout);
+  compareTimers = [];
+}
+
+function playCompare() {
+  stopCompare();
+  initAudio();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const a = parseCodons(cleanSequence(document.getElementById('compare-a').value));
+  const b = parseCodons(cleanSequence(document.getElementById('compare-b').value));
+  const step = (60 / Number(dom.bpm.value)) * 0.8;
+  const layer = (codons, velocity) => {
+    codons.forEach((codon, idx) => {
+      compareTimers.push(setTimeout(() => {
+        playSynth(getFixedCodonFreq(codon.triplet), audioCtx.currentTime, 0.22, dom.synth.value, velocity);
+      }, idx * step * 1000));
+    });
+  };
+  layer(a, 0.75);
+  layer(b, 0.55);
+}
+
+function download(name, blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 700);
+}
+
+function wavFromSamples(samples, sampleRate) {
+  const buffer = new ArrayBuffer(44 + samples.length * 2);
+  const view = new DataView(buffer);
+  const writeString = (offset, value) => { for (let i = 0; i < value.length; i++) view.setUint8(offset + i, value.charCodeAt(i)); };
+  writeString(0, 'RIFF'); view.setUint32(4, 36 + samples.length * 2, true); writeString(8, 'WAVE'); writeString(12, 'fmt ');
+  view.setUint32(16, 16, true); view.setUint16(20, 1, true); view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true); view.setUint16(32, 2, true); view.setUint16(34, 16, true); writeString(36, 'data'); view.setUint32(40, samples.length * 2, true);
+  let offset = 44;
+  for (const sample of samples) {
+    const clipped = Math.max(-1, Math.min(1, sample));
+    view.setInt16(offset, clipped < 0 ? clipped * 0x8000 : clipped * 0x7fff, true);
+    offset += 2;
+  }
+  return new Blob([view], {type:'audio/wav'});
+}
+
+function renderSequenceWav(seq) {
+  const sampleRate = 44100, bpm = Number(dom.bpm.value), division = Number(dom.div.value);
+  const codonDur = (60 / bpm) * division * 4;
+  const codons = parseCodons(seq);
+  const totalSamples = Math.ceil((codons.length * codonDur + 0.4) * sampleRate);
+  const samples = new Float32Array(totalSamples);
+  codons.forEach((codon, codonIndex) => {
+    const freq = getFixedCodonFreq(codon.triplet);
+    const start = Math.floor(codonIndex * codonDur * sampleRate);
+    const len = Math.floor(codonDur * sampleRate);
+    for (let i = 0; i < len && start + i < samples.length; i++) {
+      const t = i / sampleRate, env = Math.sin(Math.PI * i / len);
+      samples[start + i] += Math.sin(2 * Math.PI * freq * t) * env * 0.24;
+    }
+  });
+  return wavFromSamples(samples, sampleRate);
+}
+
+document.querySelectorAll('.ws-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.ws-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.ws-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(btn.dataset.target).classList.add('active');
+    if (btn.dataset.target === 'ws-compare') updateComparePanels();
+  });
+});
+
+dom.input.addEventListener('input', e => {
+  const clean = cleanSequence(e.target.value);
+  if (clean !== e.target.value) {
+    const pos = e.target.selectionStart;
+    e.target.value = clean;
+    e.target.setSelectionRange(pos, pos);
+  }
+  sequence = clean;
+  updateVisuals(sequence);
+  updateComparePanels(false);
+});
+dom.input.addEventListener('scroll', () => dom.visual.scrollTop = dom.input.scrollTop);
+dom.preset.addEventListener('change', e => {
+  dom.input.value = PRESETS[e.target.value];
+  activeMutationType = '';
+  currentMutatedSequence = '';
+  dom.input.dispatchEvent(new Event('input'));
+  stopSequence();
+  document.getElementById('diff-viewer').innerHTML = '<p style="color:var(--text-muted); text-align:center; margin-top:2rem;">Aplica una mutación arriba para ver los cambios.</p>';
+  document.getElementById('btn-load-mutation').style.display = 'none';
+  updateComparePanels(true);
+});
+dom.bpm.addEventListener('input', e => dom.bpmVal.textContent = e.target.value);
+dom.btnPlay.addEventListener('click', () => isPlaying ? stopSequence() : playSequence());
+dom.btnStop.addEventListener('click', stopSequence);
+dom.reverb.addEventListener('input', e => { if (reverbGain) reverbGain.gain.value = Number(e.target.value); });
+dom.delay.addEventListener('input', e => {
+  if (delayFeedback) delayFeedback.gain.value = Number(e.target.value);
+  if (delayOutGain) delayOutGain.gain.value = Number(e.target.value);
+});
+document.querySelectorAll('[data-modal]').forEach(btn => btn.addEventListener('click', () => showModal(btn.dataset.modal)));
+document.querySelectorAll('[data-mutation]').forEach(btn => btn.addEventListener('click', () => applyMutation(btn.dataset.mutation)));
+document.getElementById('modal-close').addEventListener('click', closeModal);
+document.getElementById('modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+document.getElementById('btn-load-mutation').addEventListener('click', () => {
+  dom.input.value = currentMutatedSequence;
+  sequence = cleanSequence(currentMutatedSequence);
+  updateVisuals(sequence);
+  document.querySelector('[data-target="ws-sequencer"]').click();
+  setTimeout(playSequence, 250);
+});
+document.getElementById('btn-download-spectrogram').addEventListener('click', () => {
+  document.getElementById('visualizer').toBlob(blob => { if (blob) download(`espectrografo-rna-${Date.now()}.png`, blob); }, 'image/png');
+});
+document.getElementById('btn-download-wav').addEventListener('click', () => {
+  const seq = cleanSequence(dom.input.value);
+  if (seq.length < 3) return alert('Introduce al menos un codón para exportar audio.');
+  download(`sonificacion-rna-${Date.now()}.wav`, renderSequenceWav(seq));
+});
+document.getElementById('btn-load-compare').addEventListener('click', () => updateComparePanels(true));
+document.getElementById('btn-play-compare').addEventListener('click', playCompare);
+document.getElementById('btn-stop-compare').addEventListener('click', stopCompare);
+document.getElementById('compare-a').addEventListener('input', () => updateComparePanels(false));
+document.getElementById('compare-b').addEventListener('input', () => updateComparePanels(false));
+window.addEventListener('resize', () => updateComparePanels(false));
+
+dom.input.value = PRESETS.oxytocin;
+dom.input.dispatchEvent(new Event('input'));
+</script>
+</body>
+</html>
